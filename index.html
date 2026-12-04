@@ -285,8 +285,8 @@ function ensure(k){if(!M[k])M[k]={items:tplFor(k).map(t=>tplItem(t,k)),inc:[],in
 const total=i=>r2(i.v+(i.split?i.split.people.reduce((s,p)=>s+(Number(p.amt)||0),0):0));
 let SM=new Map();const minKey=()=>Object.keys(M).sort()[0]||cur;
 function carryOf(k){const d=M[k]||{};if(d.imported||d.noCarry||(d.inc||[]).some(i=>i.carry))return null;const p=addM(k,-1);if(p<minKey())return null;return{prev:p,v:sums(p).saldo}}
-function freezeTpl(t2,upto){let k=t2.from||minKey();if(k>upto)return;for(let n=0;n<240&&k<=upto;n++,k=addM(k,1)){const d=M[k];if(d&&d.imported)continue;const cur0=(t2.fixo?Number(t2.v)||0:0);if(!(d&&d.incT&&d.incT[t2.id]!=null)){if(!t2.fixo&&!d)continue;const dd=ensure(k);dd.incT=dd.incT||{};dd.incT[t2.id]=cur0;save(k)}}}
-const incTpl=k=>{const d=M[k]||{};if(d.imported)return[];return(CFG.incs||[]).filter(t=>!t.from||t.from<=k).map(t=>{const o=d.incT&&d.incT[t.id];return{tid:t.id,name:t.name,fixo:!!t.fixo,v:o!=null?Number(o)||0:(t.fixo?Number(t.v)||0:0),own:o!=null}})};
+function freezeTpl(t2,upto){let k=t2.from||minKey();if(k>upto)return;for(let n=0;n<240&&k<=upto;n++,k=addM(k,1)){const d=M[k];if(d&&d.imported&&!t2.from)continue;const cur0=(t2.fixo?Number(t2.v)||0:0);if(!(d&&d.incT&&d.incT[t2.id]!=null)){if(!t2.fixo&&!d)continue;const dd=ensure(k);dd.incT=dd.incT||{};dd.incT[t2.id]=cur0;save(k)}}}
+const incTpl=k=>{const d=M[k]||{};return(CFG.incs||[]).filter(t=>t.from?t.from<=k:!d.imported).map(t=>{const o=d.incT&&d.incT[t.id];return{tid:t.id,name:t.name,fixo:!!t.fixo,v:o!=null?Number(o)||0:(t.fixo?Number(t.v)||0:0),own:o!=null}})};
 function sums(k){if(SM.has(k))return SM.get(k);const it=view(k),d=M[k]||{};const g=r2(it.reduce((s,i)=>s+(Number(i.v)||0),0));const inc=[...incTpl(k),...(d.inc||[])];const carry=carryOf(k);
   const ent=r2(inc.reduce((s,i)=>s+(Number(i.v)||0),0)+(carry?carry.v:0)),renda=r2(inc.filter(i=>!i.carry).reduce((s,i)=>s+(Number(i.v)||0),0)),inv=r2((d.inv||[]).filter(i=>!i.ext).reduce((s,i)=>s+(Number(i.v)||0),0)),invAll=r2((d.inv||[]).reduce((s,i)=>s+(Number(i.v)||0),0));
   const r={it,g,ent,renda,inv,invAll,carry,saldo:r2(ent-g-inv)};SM.set(k,r);return r}
@@ -761,7 +761,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t
     t2.fixo=!t2.fixo;save('config');render();return}
   if(a==='itdel'){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='?';t.title='Clique de novo para parar de repetir';return}
     const t2=(CFG.incs||[]).find(x=>x.id===t.dataset.id);if(!t2)return;
-    for(const k of Object.keys(M)){if(k>=cur||M[k].imported||(t2.from&&t2.from>k))continue;const it=incTpl(k).find(x=>x.tid===t2.id);if(it&&it.v){M[k].inc=M[k].inc||[];M[k].inc.unshift({id:uid(),name:t2.name,v:it.v})}if(M[k].incT)delete M[k].incT[t2.id];save(k)}
+    for(const k of Object.keys(M)){if(k>=cur||(M[k].imported&&!t2.from)||(t2.from&&t2.from>k))continue;const it=incTpl(k).find(x=>x.tid===t2.id);if(it&&it.v){M[k].inc=M[k].inc||[];M[k].inc.unshift({id:uid(),name:t2.name,v:it.v})}if(M[k].incT)delete M[k].incT[t2.id];save(k)}
     CFG.incs=CFG.incs.filter(x=>x!==t2);save('config');render();return}
   if(a==='incadd'){ensure(cur).inc.push({id:uid(),name:'',v:0});key=cur}
   else if(a==='invadd'){ensure(cur).inv.push({id:uid(),name:'',v:0});key=cur}
