@@ -91,6 +91,8 @@ details.sec[open]>summary .chev{transform:rotate(225deg);margin-bottom:-4px}
 .det{padding:4px 12px 14px 46px;display:grid;gap:10px}
 .note{margin:0;white-space:normal;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
 .dl{display:grid}
+.tag.pd{background:color-mix(in srgb,var(--g) 15%,transparent);border-color:transparent;color:var(--gd)}
+.item.ispaid .row .n{color:var(--muted)}.item.ispaid .row .v{color:var(--muted)}
 .tag.last{background:var(--g);border-color:var(--g);color:#fff}
 .tag{font-size:11.5px;font-weight:700;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--ink)}
 .nt{font-size:11px;font-weight:600;color:var(--muted);border:1px dashed var(--muted);border-radius:6px;padding:0 5px;vertical-align:2px}
@@ -162,6 +164,9 @@ label.l{display:grid;gap:4px;font-size:13px;color:var(--muted)}
 .mlab::after{content:"";width:8px;height:8px;border-right:2.5px solid var(--muted);border-bottom:2.5px solid var(--muted);transform:rotate(45deg);margin-top:-6px}
 .imgc{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.btn.up{display:inline-flex;align-items:center;cursor:pointer}
 .av{display:inline-grid;place-items:center;border-radius:50%;color:#fff;font-weight:800;flex:none;object-fit:cover;vertical-align:middle}
+.netrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 0}.netrow+.netrow{border-top:1px solid var(--line)}
+.nv2{display:grid;justify-items:end;line-height:1.2}.nv2 b{font-size:17px;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.netrow{grid-template-columns:auto minmax(0,1fr) auto}.netrow .btn{grid-column:2/-1;justify-self:end}}
 .peeps{display:flex;flex-wrap:wrap;gap:14px}.peep{display:grid;justify-items:center;gap:4px;font-size:13px;text-align:center;min-width:64px}.peep b{font-variant-numeric:tabular-nums}
 .mimg{width:16px;height:16px;border-radius:4px;object-fit:cover;vertical-align:-3px;margin-right:4px}
 .chat{display:grid;gap:10px}
@@ -265,7 +270,12 @@ try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j&&j.cfg){CFG=j.cfg;
 function normCfg(){if(!Array.isArray(CFG.incs)){const imp=Object.keys(M).filter(k=>M[k].imported).sort();const last=imp[imp.length-1];let v=0;
   if(last){const sal=(M[last].inc||[]).find(i=>/sal[aá]rio/i.test(i.name));if(sal)v=Number(sal.v)||0}
   CFG.incs=[{id:uid(),name:'Salário',v,fixo:true,from:last?addM(last,1):undefined}]}}
-normCfg();
+function syncLinks(){if(CFG.syncedLinks)return false;const imp=Object.keys(M).filter(k=>M[k].imported).sort();const last=imp[imp.length-1];CFG.syncedLinks=true;if(!last)return true;
+  for(const it of M[last].items||[]){if(!it.split)continue;const nm=String(it.name).trim().toLowerCase();
+    if(it.parc&&it.parc[0]<it.parc[1]){const p=CFG.plans.find(x=>String(x.name).trim().toLowerCase()===nm);if(p&&!p.split){p.split=JSON.parse(JSON.stringify(it.split));p.split.people.forEach(y=>{y.ok=false});delete p.split.back;p.v=it.v}}
+    else if(!it.parc){const t=CFG.fixos.find(x=>String(x.name).trim().toLowerCase()===nm&&(x.from||'')>last);if(t&&!t.split){t.split=JSON.parse(JSON.stringify(it.split));t.split.people.forEach(y=>{y.ok=false});delete t.split.back;t.v=it.v}}}
+  return true}
+normCfg();if(Object.keys(M).length&&syncLinks()){try{localStorage.setItem(LS,JSON.stringify({cfg:CFG,months:M}))}catch(e){}}
 function monthOfDate(d,pay){if(!d)return cur;const[y,m,dd]=d.split('-').map(Number);const meth=CFG.methods.find(x=>x.name===pay);const close=meth&&meth.card?Number(meth.close)||CFG.cycle:CFG.cycle;const k=`${y}-${String(m).padStart(2,'0')}`;return dd>close?addM(k,1):k}
 cur=monthOfDate(today(),'Pix');
 
@@ -290,6 +300,7 @@ const incTpl=k=>{const d=M[k]||{};return(CFG.incs||[]).filter(t=>t.from?t.from<=
 function sums(k){if(SM.has(k))return SM.get(k);const it=view(k),d=M[k]||{};const g=r2(it.reduce((s,i)=>s+(Number(i.v)||0),0));const inc=[...incTpl(k),...(d.inc||[])];const carry=carryOf(k);
   const ent=r2(inc.reduce((s,i)=>s+(Number(i.v)||0),0)+(carry?carry.v:0)),renda=r2(inc.filter(i=>!i.carry).reduce((s,i)=>s+(Number(i.v)||0),0)),inv=r2((d.inv||[]).filter(i=>!i.ext).reduce((s,i)=>s+(Number(i.v)||0),0)),invAll=r2((d.inv||[]).reduce((s,i)=>s+(Number(i.v)||0),0));
   const r={it,g,ent,renda,inv,invAll,carry,saldo:r2(ent-g-inv)};SM.set(k,r);return r}
+function invBal(k){const o={};for(const x of Object.keys(M).sort())if(x<=k)for(const i of M[x].inv||[]){const nm=String(i.name||'').trim()||'Sem nome',key=nm.toLowerCase();o[key]=o[key]||{name:nm,v:0};o[key].name=nm;o[key].v+=Number(i.v)||0}return Object.values(o).map(x=>({...x,v:r2(x.v)})).filter(x=>Math.abs(x.v)>0.005).sort((a,b)=>b.v-a.v)}
 const saved=k=>r2(Object.keys(M).filter(x=>x<=k).reduce((a,x)=>a+(M[x].inv||[]).reduce((b,i)=>b+(Number(i.v)||0),0),0));
 function receivables(){const out=[];const keys=new Set([...Object.keys(M),cur]);
   for(const k of keys)for(const i of view(k))if(i.split&&!i.split.payer)for(const p of i.split.people)if(!p.ok&&Number(p.amt))out.push({k,i,p});
@@ -322,6 +333,7 @@ async function initDb(){
       for(const d of snap.docs){const id=d.id,data=d.data();const k=id==='config'?'config':id.slice(2);if(dirty.has(k)||writing[k])continue;
         if(k==='config'){if(data.cfg){CFG=JSON.parse(JSON.stringify(data.cfg));normCfg()}}else if(data.doc)M[k]=JSON.parse(JSON.stringify(data.doc))}
       if(!first)for(const ch of snap.docChanges())if(ch.type==='removed'&&ch.doc.id.startsWith('m-')){const k=ch.doc.id.slice(2);if(!dirty.has(k))delete M[k]}
+      if(Object.keys(M).length&&syncLinks())save('config');
       local();if(!dirty.size)setStatus('Salvo na sua conta');if(!dlgOpen)render()
     },()=>{clearTimeout(fb);setStatus('Salvo só neste navegador')})
   }catch(e){clearTimeout(fb);setStatus('Salvo só neste navegador')}}
@@ -343,13 +355,13 @@ const pill=(name,color)=>`<span class="pill" style="background:${esc(color)};col
 
 let EXP=new Set();
 function rowHtml(i,grp){const c=catOf(i.cat),m=methOf(i.pay);const tot=i.split?total(i):i.v;const pend=i.split?i.split.people.filter(p=>!p.ok&&Number(p.amt)):[];const payer=i.split&&i.split.payer;const onlyOther=i.split&&!payer&&!(i.v>0);const open=EXP.has(i.id);
-  const isLast=i.last||(i.parc&&!i.plan&&i.parc[0]===i.parc[1]);const tag=i.k==='fixo'?'<span class="tag">Fixo</span>':i.parc?(isLast?`<span class="tag last">Última · ${i.parc[0]}/${i.parc[1]}</span>`:`<span class="tag">${i.parc[0]}/${i.parc[1]}</span>`):i.adv?`<span class="tag">Adiantamento</span>`:'';
+  const isLast=i.last||(i.parc&&!i.plan&&i.parc[0]===i.parc[1]);const tag=(i.paid?'<span class="tag pd">Pago</span>':'')+(i.k==='fixo'?'<span class="tag">Fixo</span>':i.parc?(isLast?`<span class="tag last">Última · ${i.parc[0]}/${i.parc[1]}</span>`:`<span class="tag">${i.parc[0]}/${i.parc[1]}</span>`):i.adv?`<span class="tag">Adiantamento</span>`:'');
   const det=open?`<div class="det">${i.note?`<p class="note">${esc(i.note).replace(/\n/g,'<br>')}</p>`:''}
     ${payer?`<div class="dl"><div class="rec"><input type="checkbox" class="chk" data-a="back" data-k="${esc(cur)}" data-id="${esc(i.id)}" ${i.split.back?'checked':''} aria-label="Já paguei ${esc(payer)}"><span>Você deve para ${esc(payer)} ${i.split.back?'<span class="hint">· pago</span>':'<span class="hint">· a pagar</span>'}</span><b>${brl(i.v)}</b></div><div class="hint">Total da conta ${brl(tot)}, dividido por ${i.split.people.length+1}. Quem pagou foi ${esc(payer)}.</div></div>`:i.split?`<div class="dl">${onlyOther?'':`<div class="rec"><span class="sp"></span><span>Sua parte</span><b>${brl(i.v)}</b></div>`}${i.split.people.map(p=>`<div class="rec"><input type="checkbox" class="chk" data-a="ok" data-k="${esc(cur)}" data-id="${esc(i.id)}" data-p="${esc(p.name)}" ${p.ok?'checked':''} aria-label="Recebido de ${esc(p.name)}"><span>${esc(p.name)} ${p.ok?'<span class="hint">· recebido</span>':'<span class="hint">· a receber</span>'}</span><b>${brl(p.amt)}</b></div>`).join('')}</div>`:''}
     ${i.parc?`<div class="hint">Parcela ${i.parc[0]} de ${i.parc[1]}${i.date?` · compra em ${fdate(i.date)}`:''}</div>`:''}
     ${!i.note&&!i.split&&!i.parc?'<div class="hint">Sem observação.</div>':''}
     <div style="display:flex;gap:8px;flex-wrap:wrap">${i.plan&&remAfter(CFG.plans.find(x=>x.id===i.plan)||{n:0,start:cur},cur)?`<button class="btn s" data-a="adv" data-id="${esc(i.plan)}">Adiantar parcelas</button>`:''}<button class="btn s" data-a="edit" data-id="${esc(i.id)}">Editar</button></div></div>`:'';
-  return`<div class="item ${open?'open':''}"><div class="row" tabindex="0" role="button" aria-expanded="${open}" data-a="row" data-id="${esc(i.id)}">${i.k==='fixo'||i.k==='cartao'?`<input type="checkbox" class="chk" data-a="paid" data-id="${esc(i.id)}" ${i.paid?'checked':''} aria-label="Pago">`:'<span class="sp"></span>'}
+  return`<div class="item ${open?'open':''} ${i.paid?'ispaid':''}"><div class="row" tabindex="0" role="button" aria-expanded="${open}" data-a="row" data-id="${esc(i.id)}"><input type="checkbox" class="chk" data-a="paid" data-id="${esc(i.id)}" ${i.paid?'checked':''} aria-label="${esc(i.name)} pago" title="Marcar como pago">
   <div><div class="n">${esc(i.name)}${i.note?' <span class="nt" title="Tem observação">obs</span>':''}</div><div class="m">${tag}${grp==='cat'?'':pill(c.name,c.color)}${grp==='pay'?'':mpill(m)}${i.date&&!i.parc?`<span>${fdate(i.date)}</span>`:''}${payer?`<span class="${i.split.back?'':'owe'}">pago por ${esc(payer)} · ${i.split.back?'já acertado':'você deve'}</span>`:i.split?`<span class="${pend.length?'due':''}">${onlyOther?'só de '+esc(i.split.people.map(p=>p.name).join(', ')):'÷'+(i.split.people.length+1)}${pend.length?' · a receber':' · recebido'}</span>`:''}</div></div>
   <div class="v">${onlyOther?`<span class="due">${brl(tot)}</span><small>a receber</small>`:`${brl(i.v)}${i.split?`<small>total ${brl(tot)}</small>`:''}`}</div></div>${det}</div>`}
 
@@ -401,8 +413,12 @@ function render(){
   if(TAB==='visao')v.innerHTML=viewVisao();else if(TAB==='lanc')v.innerHTML=viewLanc();else if(TAB==='cartoes')v.innerHTML=viewCartoes();else if(TAB==='rel')v.innerHTML=viewRel();else if(TAB==='ia')v.innerHTML=viewIA();else v.innerHTML=viewConfig();
   drawCharts()}
 
+function netByPerson(C){const o={};for(const x of C.rec)(o[x.p.name]=o[x.p.name]||{r:0,p:0}).r+=Number(x.p.amt)||0;for(const x of C.pay)(o[x.name]=o[x.name]||{r:0,p:0}).p+=x.amt;
+  return Object.entries(o).map(([n,v])=>({n,r:r2(v.r),p:r2(v.p),net:r2(v.r-v.p)}))}
+function settledIn(k){const o={};for(const i of view(k)){if(!i.split)continue;if(i.split.payer){if(i.split.back&&i.v>0)(o[i.split.payer]=o[i.split.payer]||{r:0,p:0}).p+=i.v}else for(const p of i.split.people)if(p.ok&&Number(p.amt))(o[p.name]=o[p.name]||{r:0,p:0}).r+=Number(p.amt)}return o}
+function netPanel(C){const L=netByPerson(C);const S=settledIn(cur);const done=Object.entries(S).filter(([n])=>!L.some(x=>x.n===n));if(!L.length&&!done.length)return'';return`<div class="panel"><h2>Acerto de contas</h2><p class="hint" style="margin:-6px 0 10px">Quanto cada pessoa te deve menos o que você deve a ela, neste mês.</p>${L.map(x=>`<div class="netrow">${avatar(x.n,40)}<div><b>${esc(x.n)}</b><div class="hint">te deve ${brl(x.r)} · você deve ${brl(x.p)}</div></div><div class="nv2">${x.net>0?`<span class="hint">${esc(x.n)} te passa</span><b class="c-arec">${brl(x.net)}</b>`:x.net<0?`<span class="hint">você passa</span><b class="c-apag">${brl(-x.net)}</b>`:'<b class="c-rec">zerado</b>'}</div><span style="display:grid;gap:4px"><button class="btn s" data-a="settle" data-p="${esc(x.n)}" title="Marca tudo deste mês com ${esc(x.n)} como acertado">Acertar</button>${S[x.n]?`<button class="btn link" data-a="unsettle" data-p="${esc(x.n)}" style="min-height:24px;font-size:13px">Desfazer</button>`:''}</span></div>`).join('')}${done.map(([n,v])=>`<div class="netrow">${avatar(n,40)}<div><b>${esc(n)}</b><div class="hint">acertado neste mês${v.r?` · recebido ${brl(v.r)}`:''}${v.p?` · pago ${brl(v.p)}`:''}</div></div><div class="nv2"><b class="c-rec">✓ acertado</b></div><button class="btn s" data-a="unsettle" data-p="${esc(n)}">Desfazer</button></div>`).join('')}</div>`}
 function peeps(C){const o={};for(const x of C.rec)(o[x.p.name]=o[x.p.name]||{r:0,p:0}).r+=Number(x.p.amt)||0;for(const x of C.pay)(o[x.name]=o[x.name]||{r:0,p:0}).p+=x.amt;
-  const e=Object.entries(o);if(!e.length)return'';return`<div class="peeps" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">${e.map(([n,v])=>`<button class="peep" data-a="tab" data-v="lanc" style="all:unset;cursor:pointer;display:grid;justify-items:center;gap:4px;font-size:13px;min-width:64px">${avatar(n,44)}<span>${esc(n)}</span>${v.r?`<b class="c-arec">te deve ${brl(v.r)}</b>`:''}${v.p?`<b class="c-apag">você deve ${brl(v.p)}</b>`:''}</button>`).join('')}</div>`}
+  const e=Object.entries(o);if(!e.length)return'';return`<div class="peeps" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">${e.map(([n,v])=>`<button class="peep" data-a="tab" data-v="lanc" style="all:unset;cursor:pointer;display:grid;justify-items:center;gap:4px;font-size:13px;min-width:64px">${avatar(n,44)}<span>${esc(n)}</span>${(()=>{const n=r2(v.r-v.p);return n>0?`<b class="c-arec">te passa ${brl(n)}</b>`:n<0?`<b class="c-apag">você passa ${brl(-n)}</b>`:'<b class="c-rec">zerado</b>'})()}</button>`).join('')}</div>`}
 function viewVisao(){const C=common(),s=C.s;
   const empty=!Object.keys(M).length&&!CFG.fixos.length&&!CFG.plans.length;
   const imp=empty?`<div class="panel" style="margin-bottom:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><label class="btn">Importar arquivo<input type="file" accept=".json,application/json" data-a="import" hidden></label></div>`:'';
@@ -460,9 +476,10 @@ function viewLanc(){const C=common(),s=C.s,d=C.d;
   const payH=C.pay.length?Object.entries(C.pay.reduce((o,x)=>((o[x.name]=o[x.name]||[]).push(x),o),{})).map(([n,arr])=>`<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:center;font-weight:700"><span style="display:flex;align-items:center;gap:8px">${avatar(n,30)}Para ${esc(n)}</span><span class="c-apag">${brl(arr.reduce((a,x)=>a+x.amt,0))}</span></div>${arr.map(x=>`<div class="rec"><input type="checkbox" class="chk" data-a="back" data-k="${esc(x.k)}" data-id="${esc(x.i.id)}" aria-label="Já paguei"><span>${esc(x.i.name)}</span><span style="font-variant-numeric:tabular-nums">${brl(x.amt)}</span></div>`).join('')}</div>`).join(''):'<div class="empty">Nada a pagar neste mês.</div>';
   return tools+`<div class="lan"><div id="lanList">${lanList(s)}</div><div class="grid">
    <div class="panel"><h2>Receitas <span class="c-rec">${brl(s.ent)}</span></h2>${incH}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" data-a="itadd">+ Receita fixa</button><button class="btn s" data-a="incadd">+ Receita avulsa</button>${!(d.inc||[]).length&&prevInc.length?`<button class="btn s" data-a="inccopy">Repetir do mês anterior</button>`:''}</div></div>
+   ${netPanel(C)}
    <div class="panel"><h2>A receber <span class="c-arec">${brl(C.recT)}</span></h2>${recH}${C.recOld?`<p class="hint" style="margin:6px 0 0">Ainda tem ${brl(C.recOld)} pendente de meses anteriores.</p>`:''}</div>
    ${C.pay.length||C.payOld?`<div class="panel"><h2>A pagar <span class="c-apag">${brl(C.payT)}</span></h2>${payH}${C.payOld?`<p class="hint" style="margin:6px 0 0">Ainda tem ${brl(C.payOld)} a pagar de meses anteriores.</p>`:''}</div>`:''}
-   <div class="panel"><h2>Guardado e investido <span class="c-inv">${brl(s.invAll)}</span></h2><p class="hint" style="margin:0 0 8px">Guardar não é gasto: sai do saldo livre e vai para o Guardado. Valor negativo = resgate.</p>${invH}<button class="btn s" data-a="invadd">+ Guardar</button></div>
+   <div class="panel"><h2>Guardado e investido <span class="c-inv">${brl(s.invAll)}</span></h2>${(()=>{const b=invBal(cur);return b.length?`<div style="margin-bottom:10px"><div class="sl" style="margin-bottom:4px">Seus investimentos até ${esc(MN[Number(cur.slice(5))-1].toLowerCase())}</div>${b.map(x=>`<div class="rec"><span class="ico" style="background:color-mix(in srgb,var(--cInv) 16%,transparent);color:var(--cInv);font-weight:800">${esc(x.name.charAt(0).toUpperCase())}</span><span>${esc(x.name)}</span><b style="font-variant-numeric:tabular-nums">${brl(x.v)}</b></div>`).join('')}</div><div class="sl" style="margin-bottom:4px">Movimentações deste mês</div>`:''})()}<p class="hint" style="margin:0 0 8px">Guardar não é gasto: sai do saldo livre e vai para o Guardado. Valor negativo = resgate.</p>${invH}<button class="btn s" data-a="invadd">+ Guardar</button></div>
   </div></div>`}
 
 function viewCartoes(){const C=common(),s=C.s;const[,mm]=cur.split('-');
@@ -593,7 +610,10 @@ function drawAdv(){const ps=CFG.plans.filter(p=>remAfter(p,cur)),p=CFG.plans.fin
 function openForm(it,k){
   if(it){const isPlan=it.virt==='plan',p=isPlan?CFG.plans.find(x=>x.id===it.plan):null;
     F={edit:it.id,k,kind:isPlan?'parc':it.k==='fixo'?'fixo':'gasto',name:it.name,v:it.split?total(it):it.v,date:it.date||'',pay:it.pay,cat:it.cat,month:k,
-      n:p?p.n:1,start:p?p.start:k,split:!!it.split,payer:it.split&&it.split.payer||'',mine:!(it.split&&!it.split.payer&&!(it.v>0)),note:isPlan?(p.note||''):(it.note||''),people:it.split?it.split.people.map(x=>x.name):[],tpl:it.tpl,apply:false,plan:isPlan?p.id:null,confirm:false}}
+      n:p?p.n:1,start:p?p.start:k,split:!!it.split,payer:it.split&&it.split.payer||'',mine:!(it.split&&!it.split.payer&&!(it.v>0)),note:isPlan?(p.note||''):(it.note||''),people:it.split?it.split.people.map(x=>x.name):[],tpl:it.tpl,apply:true,plan:isPlan?p.id:null,confirm:false};
+    if(!isPlan&&!it.tpl){const nm=String(it.name).trim().toLowerCase();
+      if(it.parc&&it.parc[0]<it.parc[1]){const st=addM(k,-(it.parc[0]-1));const lp=CFG.plans.find(x=>String(x.name).trim().toLowerCase()===nm&&x.start===st)||CFG.plans.find(x=>String(x.name).trim().toLowerCase()===nm);if(lp)F.linkPlan=lp.id}
+      else if(!it.parc){const lt=CFG.fixos.find(x=>String(x.name).trim().toLowerCase()===nm&&(x.from||'')>k);if(lt)F.tpl=lt.id}}}
   else F={edit:null,kind:'gasto',name:'',v:'',date:today(),pay:'Pix',cat:'IFood/restaurante',month:monthOfDate(today(),'Pix'),n:2,split:false,payer:'',mine:true,note:'',people:[],apply:true,confirm:false,auto:true};
   dlgOpen=true;ov.classList.add('on');drawForm();setTimeout(()=>{const e=dlg.querySelector('[name=name]');e&&e.focus()},30)}
 function closeForm(){dlgOpen=false;ov.classList.remove('on');F=null;render()}
@@ -611,7 +631,10 @@ function drawGuardar(){
   dlg.innerHTML=`<h2 id="dlgt">Novo lançamento</h2>
   <div class="seg" role="group" aria-label="Tipo">${[['gasto','Gasto'],['parc','Parcelado'],['fixo','Fixo (todo mês)'],['guardar','Guardar/Investir']].map(([k,l])=>`<button type="button" class="${F.kind===k?'on':''}" data-f="kind" data-v="${k}">${l}</button>`).join('')}</div>
   <div class="seg" role="group" aria-label="Guardar ou resgatar">${[['in','Guardar'],['out','Resgatar']].map(([k,l])=>`<button type="button" class="${(F.dir||'in')===k?'on':''}" data-f="dir" data-v="${k}">${l}</button>`).join('')}</div>
-  <label class="l">Onde<input type="text" name="name" value="${esc(F.name)}" placeholder="Cofrinho CDI, Tesouro, Poupança…" required></label>
+  ${(()=>{const ex=invBal(F.month||cur);const out=(F.dir||'in')==='out';if(!ex.length)return`<label class="l">Nome do investimento<input type="text" name="name" value="${esc(F.name)}" placeholder="Cofrinho CDI, Tesouro, Poupança…" required></label>${out?'<div class="hint">Você ainda não tem nada guardado para resgatar.</div>':''}`;
+    const isNew=!out&&F.invNew;return`<div><div class="l" style="margin-bottom:4px;font-size:13px;color:var(--muted)">${out?'De qual investimento?':'Em qual investimento?'}</div><div class="seg">${ex.map(x=>`<button type="button" class="${!isNew&&String(F.name).trim().toLowerCase()===x.name.toLowerCase()?'on':''}" data-f="invpick" data-v="${esc(x.name)}">${esc(x.name)} <span class="hint" style="margin-left:4px">${brl(x.v)}</span></button>`).join('')}${out?'':`<button type="button" class="${isNew?'on':''}" data-f="invnew">+ Novo investimento</button>`}</div></div>
+    ${isNew?`<label class="l">Nome do novo investimento<input type="text" name="name" value="${esc(F.name)}" placeholder="Cofrinho CDI, Tesouro, Poupança…" required></label>`:`<input type="hidden" name="name" value="${esc(F.name)}">`}
+    <div class="hint">${isNew?'Vai ser um investimento novo, separado dos outros.':F.name?`Vai somar no que você já tem em “${esc(F.name)}”.`:'Escolha um investimento ou crie um novo.'}</div>`})()}
   <div class="f2"><label class="l">Valor<input type="number" name="v" step="0.01" inputmode="decimal" value="${esc(F.v)}" required></label><label class="l">Mês<input type="month" name="month" value="${esc(F.month)}"></label></div>
   ${(F.dir||'in')==='in'?`<div><div class="l" style="margin-bottom:4px;font-size:13px;color:var(--muted)">De onde veio o dinheiro</div><div class="seg">${[[false,'Do saldo deste mês'],[true,'Já tinha guardado']].map(([v,l])=>`<button type="button" class="${!!F.ext===v?'on':''}" data-f="ext" data-v="${v}">${l}</button>`).join('')}</div></div>`:''}
   <div class="hint">${(F.dir||'in')==='in'?(F.ext?'Entra no “Guardado” sem mexer no saldo deste mês.':'Sai do saldo livre deste mês e vai para o “Guardado”. Não conta como gasto.'):'Volta do “Guardado” para o saldo livre deste mês.'}</div>
@@ -636,7 +659,7 @@ function drawForm(){
    ${F.payer?'':`<div class="sq"><div class="sl">3. Tem uma parte sua?</div><div class="seg">${[[true,'Sim, divide comigo'],[false,'Não, nada é meu']].map(([v,l])=>`<button type="button" class="${F.mine===v?'on':''}" data-f="mine" data-v="${v}">${l}</button>`).join('')}</div></div>`}
    <div class="sum" id="hs">${splitHint()}</div>`:''}`:''}</div>
   <label class="l">Observação (opcional)<textarea name="note" rows="2" placeholder="Ex.: comprado para o aniversário da Marcela">${esc(F.note||'')}</textarea></label>
-  ${ed&&F.tpl?`<label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-f="apply" ${F.apply?'checked':''}>Atualizar também os próximos meses</label>`:''}
+  ${ed&&(F.tpl||F.linkPlan)?`<label class="hint" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-f="apply" ${F.apply?'checked':''}>Aplicar também nos próximos meses${F.linkPlan?' (parcelas seguintes)':''}</label>`:''}
   ${ed&&F.plan?`<div class="hint">Mudanças valem para todas as parcelas deste parcelamento.</div>${remAfter(CFG.plans.find(x=>x.id===F.plan),cur)?`<button type="button" class="btn s" data-f="adv" style="justify-self:start">Adiantar parcelas</button>`:''}`:''}
   <div class="acts"><div>${ed?`<button type="button" class="btn x" data-f="del">${F.confirm?'Confirmar exclusão':F.plan?'Excluir parcelamento':'Excluir'}</button>`:''}</div>
    <div style="display:flex;gap:8px"><button type="button" class="btn" data-f="cancel">Cancelar</button><button type="submit" class="btn p">Salvar</button></div></div>
@@ -652,10 +675,12 @@ dlg.addEventListener('input',e=>{const t=e.target;if(!t.name)return;const pl=F.p
   if(t.name==='date'&&!F.edit&&F.kind!=='fixo'){F.month=monthOfDate(F.date,F.pay);const m=dlg.querySelector('[name=month]');if(m)m.value=F.month}
   if(dlg.querySelector('#hp'))set('hp',parcHint());if(dlg.querySelector('#hs'))set('hs',splitHint())});
 dlg.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;readForm();const f=b.dataset.f;
-  if(f==='kind'){F.kind=b.dataset.v}else if(f==='pay'){F.pay=b.dataset.v;if(!F.edit&&F.mode!=='adv')F.month=monthOfDate(F.date,F.pay)}
+  if(f==='kind'){if(b.dataset.v==='guardar'&&F.kind!=='guardar'){F.name='';F.invNew=false}F.kind=b.dataset.v}else if(f==='pay'){F.pay=b.dataset.v;if(!F.edit&&F.mode!=='adv')F.month=monthOfDate(F.date,F.pay)}
   else if(f==='split'){F.split=b.checked;if(!F.split){F.payer=''}}
   else if(f==='mine'){F.mine=b.dataset.v==='true'}
-  else if(f==='dir'){F.dir=b.dataset.v}else if(f==='ext'){F.ext=b.dataset.v==='true'}
+  else if(f==='invpick'){F.name=b.dataset.v;F.invNew=false}
+  else if(f==='invnew'){F.invNew=true;F.name=''}
+  else if(f==='dir'){F.dir=b.dataset.v;if(F.dir==='out')F.invNew=false}else if(f==='ext'){F.ext=b.dataset.v==='true'}
   else if(f==='person'){const p=b.dataset.v;F.people=F.people.includes(p)?F.people.filter(x=>x!==p):[...F.people,p];if(F.payer&&!F.people.includes(F.payer))F.payer=''}
   else if(f==='payer'){F.payer=b.dataset.v;if(F.payer)F.mine=true}
   else if(f==='addp'){F.adding=!F.adding}
@@ -684,7 +709,9 @@ dlg.addEventListener('submit',e=>{e.preventDefault();readForm();
       if(i){if(split&&i.split){split.people.forEach(x=>{const o=i.split.people.find(y=>y.name===x.name);if(o)x.ok=o.ok});if(split.payer&&split.payer===i.split.payer)split.back=i.split.back}
         Object.assign(i,base,{date:F.date});if(!split)delete i.split;
         if(F.month&&F.month!==F.k){d.items=d.items.filter(x=>x!==i);ensure(F.month).items.push(i);touched.add(F.month)}
-        if(F.tpl&&F.apply){const t=CFG.fixos.find(x=>x.id===F.tpl);if(t){Object.assign(t,{name:base.name,pay:base.pay,cat:base.cat,v:base.v,note:base.note,split:split?JSON.parse(JSON.stringify(split)):undefined});touched.add('config')}}}}
+        if(F.tpl&&F.apply){const t=CFG.fixos.find(x=>x.id===F.tpl);if(t){Object.assign(t,{name:base.name,pay:base.pay,cat:base.cat,v:base.v,note:base.note,split:split?JSON.parse(JSON.stringify(split)):undefined});touched.add('config');
+          for(const k2 of Object.keys(M))if(k2>F.k&&!M[k2].imported)for(const x of M[k2].items)if(x.tpl===t.id){const keepOk=x.split?Object.fromEntries(x.split.people.map(y=>[y.name,y.ok])):{};Object.assign(x,{name:base.name,pay:base.pay,cat:base.cat,v:base.v,note:base.note,split:split?JSON.parse(JSON.stringify(split)):undefined});if(x.split)x.split.people.forEach(y=>{y.ok=!!keepOk[y.name]});if(!x.split)delete x.split;touched.add(k2)}}}
+        if(F.linkPlan&&F.apply){const lp=CFG.plans.find(x=>x.id===F.linkPlan);if(lp){Object.assign(lp,{name:base.name,pay:base.pay,cat:base.cat,v:base.v,note:base.note,split:split?JSON.parse(JSON.stringify(split)):undefined});if(!lp.split)delete lp.split;touched.add('config')}}}}
   }else if(F.kind==='parc'){const start=F.month||cur;CFG.plans.push({id:uid(),...base,n:Math.max(1,Number(F.n)||1),start,from:start,date:F.date});touched.add('config');cur=start}
   else if(F.kind==='fixo'){const k=F.month||cur,t={id:uid(),...base,split:split?JSON.parse(JSON.stringify(split)):undefined,from:k};CFG.fixos.push(t);touched.add('config');
     if(M[k]){M[k].items.push({...tplItem(t,k),date:F.date})}else ensure(k);touched.add(k);cur=k}
@@ -733,6 +760,15 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t
   if(a==='mpick'){PICK=PICK?null:Number(cur.slice(0,4));render();return}
   if(a==='pyear'){PICK+=Number(t.dataset.d);render();return}
   if(a==='pmonth'){cur=t.dataset.v;PICK=null;render();return}
+  if(a==='settle'){const p=t.dataset.p;if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Confirmar?';return}
+    const C=common();const keys=new Set();for(const x of C.rec)if(x.p.name===p){const it=view(x.k).find(i=>i.id===x.i.id);const d=ensure(x.k);if(it&&it.virt==='plan'){const fl=d.flags[it.id]=d.flags[it.id]||{};fl.ok=fl.ok||{};fl.ok[p]=true}else{const r=d.items.find(i=>i.id===x.i.id);const pp=r&&r.split&&r.split.people.find(y=>y.name===p);if(pp)pp.ok=true}keys.add(x.k)}
+    for(const x of C.pay)if(x.name===p){const it=view(x.k).find(i=>i.id===x.i.id);const d=ensure(x.k);if(it&&it.virt==='plan'){(d.flags[it.id]=d.flags[it.id]||{}).back=true}else{const r=d.items.find(i=>i.id===x.i.id);if(r&&r.split)r.split.back=true}keys.add(x.k)}
+    save(...keys);render();return}
+  if(a==='unsettle'){const p=t.dataset.p;if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Confirmar?';return}
+    const d=ensure(cur);for(const it of view(cur)){if(!it.split)continue;
+      if(it.split.payer===p&&it.split.back){if(it.virt==='plan'){(d.flags[it.id]=d.flags[it.id]||{}).back=false}else{const r=d.items.find(i=>i.id===it.id);if(r&&r.split)r.split.back=false}}
+      if(!it.split.payer&&it.split.people.some(y=>y.name===p&&y.ok)){if(it.virt==='plan'){const fl=d.flags[it.id]=d.flags[it.id]||{};fl.ok=fl.ok||{};fl.ok[p]=false}else{const r=d.items.find(i=>i.id===it.id);const pp=r&&r.split&&r.split.people.find(y=>y.name===p);if(pp)pp.ok=false}}}
+    save(cur);render();return}
   if(a==='aisend'){const q=document.getElementById('aiq');aiSend(q&&q.value);return}
   if(a==='aisug'){aiSend(t.dataset.v);return}
   if(a==='aistop'){AIBUSY&&AIBUSY.abort();return}
@@ -750,7 +786,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t
   if(a==='group'){GROUP=t.dataset.v;try{localStorage.setItem(LS+'-group',GROUP)}catch(_){}render();return}
   const c=CFG;let key='config';
   if(a==='payall'||a==='unpay'){const on=a==='payall';const d=ensure(cur);
-    for(const it of view(cur)){if(it.k!=='fixo'&&it.k!=='cartao')continue;if(it.virt==='plan'){(d.flags[it.id]=d.flags[it.id]||{}).paid=on}else{const r=d.items.find(x=>x.id===it.id);if(r)r.paid=on}}
+    for(const it of view(cur)){if(it.virt==='plan'){(d.flags[it.id]=d.flags[it.id]||{}).paid=on}else{const r=d.items.find(x=>x.id===it.id);if(r)r.paid=on}}
     for(const m of CFG.methods)if(m.card)d.fat[m.name]=on;d.paidAll=on;save(cur);render();return}
   if(a==='pimgdel'){if(CFG.pimg)delete CFG.pimg[CFG.people[i]];save('config');render();return}
   if(a==='mimgdel'){delete CFG.methods[i].img;save('config');render();return}
