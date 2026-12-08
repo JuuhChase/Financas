@@ -310,7 +310,7 @@ function view(k){
   for(const p of CFG.plans){const idx=diffM(p.start,k)+1;if(idx<1||idx>effN(p)||k<(p.from||p.start))continue;
     const id='p-'+p.id+'-'+k,fl=doc&&doc.flags&&doc.flags[id]||{};
     items.push({id,last:idx===effN(p),plan:p.id,virt:'plan',k:'cartao',note:p.note,name:p.name,pay:p.pay,cat:p.cat,v:p.v,parc:[idx,p.n],date:p.date,paid:!!fl.paid,
-      split:p.split?{payer:p.split.payer,back:!!fl.back,people:p.split.people.map(x=>({...x,ok:!!(fl.ok&&fl.ok[x.name])}))}:undefined})}
+      split:p.split?{payer:p.split.payer,full:p.split.full,back:!!fl.back,people:p.split.people.map(x=>({...x,ok:!!(fl.ok&&fl.ok[x.name])}))}:undefined})}
   return items}
 function ensure(k){if(!M[k])M[k]={items:tplFor(k).map(t=>tplItem(t,k)),inc:[],inv:[],fat:{},flags:{}};const d=M[k];d.items=d.items||[];d.inc=d.inc||[];d.inv=d.inv||[];d.fat=d.fat||{};d.flags=d.flags||{};return d}
 const total=i=>r2(i.v+(i.split?i.split.people.reduce((s,p)=>s+(Number(p.amt)||0),0):0));
@@ -378,13 +378,13 @@ let EXP=new Set();
 function rowHtml(i,grp){const c=catOf(i.cat),m=methOf(i.pay);const tot=i.split?total(i):i.v;const pend=i.split?i.split.people.filter(p=>!p.ok&&Number(p.amt)):[];const payer=i.split&&i.split.payer;const onlyOther=i.split&&!payer&&!(i.v>0);const open=EXP.has(i.id);
   const isLast=i.last||(i.parc&&!i.plan&&i.parc[0]===i.parc[1]);const tag=(i.paid?'<span class="tag pd">Pago</span>':'')+(i.k==='fixo'?'<span class="tag">Fixo</span>':i.parc?(isLast?`<span class="tag last">Última · ${i.parc[0]}/${i.parc[1]}</span>`:`<span class="tag">${i.parc[0]}/${i.parc[1]}</span>`):i.adv?`<span class="tag">Adiantamento</span>`:'');
   const det=open?`<div class="det">${i.note?`<p class="note">${esc(i.note).replace(/\n/g,'<br>')}</p>`:''}
-    ${payer?`<div class="dl"><div class="rec"><input type="checkbox" class="chk" data-a="back" data-k="${esc(cur)}" data-id="${esc(i.id)}" ${i.split.back?'checked':''} aria-label="Já paguei ${esc(payer)}"><span>Você deve para ${esc(payer)} ${i.split.back?'<span class="hint">· pago</span>':'<span class="hint">· a pagar</span>'}</span><b>${brl(i.v)}</b></div><div class="hint">Total da conta ${brl(tot)}, dividido por ${i.split.people.length+1}. Quem pagou foi ${esc(payer)}.</div></div>`:i.split?`<div class="dl">${onlyOther?'':`<div class="rec"><span class="sp"></span><span>Sua parte</span><b>${brl(i.v)}</b></div>`}${i.split.people.map(p=>`<div class="rec"><input type="checkbox" class="chk" data-a="ok" data-k="${esc(cur)}" data-id="${esc(i.id)}" data-p="${esc(p.name)}" ${p.ok?'checked':''} aria-label="Recebido de ${esc(p.name)}"><span>${esc(p.name)} ${p.ok?'<span class="hint">· recebido</span>':'<span class="hint">· a receber</span>'}</span><b>${brl(p.amt)}</b></div>`).join('')}</div>`:''}
+    ${payer?`<div class="dl"><div class="rec"><input type="checkbox" class="chk" data-a="back" data-k="${esc(cur)}" data-id="${esc(i.id)}" ${i.split.back?'checked':''} aria-label="Já paguei ${esc(payer)}"><span>Você deve para ${esc(payer)} ${i.split.back?'<span class="hint">· pago</span>':'<span class="hint">· a pagar</span>'}</span><b>${brl(i.v)}</b></div><div class="hint">${i.split.full?`${esc(payer)} pagou por você: você devolve o valor inteiro, sem dividir.`:`Total da conta ${brl(tot)}, dividido por ${i.split.people.length+1}. Quem pagou foi ${esc(payer)}.`}</div></div>`:i.split?`<div class="dl">${onlyOther?'':`<div class="rec"><span class="sp"></span><span>Sua parte</span><b>${brl(i.v)}</b></div>`}${i.split.people.map(p=>`<div class="rec"><input type="checkbox" class="chk" data-a="ok" data-k="${esc(cur)}" data-id="${esc(i.id)}" data-p="${esc(p.name)}" ${p.ok?'checked':''} aria-label="Recebido de ${esc(p.name)}"><span>${esc(p.name)} ${p.ok?'<span class="hint">· recebido</span>':'<span class="hint">· a receber</span>'}</span><b>${brl(p.amt)}</b></div>`).join('')}</div>`:''}
     ${i.parc?`<div class="hint">Parcela ${i.parc[0]} de ${i.parc[1]}${i.date?` · compra em ${fdate(i.date)}`:''}</div>`:''}
     ${!i.note&&!i.split&&!i.parc?'<div class="hint">Sem observação.</div>':''}
     <div style="display:flex;gap:8px;flex-wrap:wrap">${i.plan&&remAfter(CFG.plans.find(x=>x.id===i.plan)||{n:0,start:cur},cur)?`<button class="btn s" data-a="adv" data-id="${esc(i.plan)}">Adiantar parcelas</button>`:''}<button class="btn s" data-a="edit" data-id="${esc(i.id)}">Editar</button>${i.adv?'':`<button class="btn s" data-a="dup" data-id="${esc(i.id)}" title="Abre um novo lançamento igual a este, com a data de hoje">Duplicar</button>`}</div></div>`:'';
   return`<div class="item ${open?'open':''} ${i.paid?'ispaid':''}"><div class="row" tabindex="0" role="button" aria-expanded="${open}" data-a="row" data-id="${esc(i.id)}"><input type="checkbox" class="chk" data-a="paid" data-id="${esc(i.id)}" ${i.paid?'checked':''} aria-label="${esc(i.name)} pago" title="Marcar como pago">
   <div><div class="n">${esc(i.name)}${i.note?' <span class="nt" title="Tem observação">obs</span>':''}</div><div class="m">${tag}${grp==='cat'?'':pill(c.name,c.color)}${grp==='pay'?'':mpill(m)}${i.date&&!i.parc?`<span>${fdate(i.date)}</span>`:''}${payer?`<span class="${i.split.back?'':'owe'}">pago por ${esc(payer)} · ${i.split.back?'já acertado':'você deve'}</span>`:i.split?`<span class="${pend.length?'due':''}">${onlyOther?'só de '+esc(i.split.people.map(p=>p.name).join(', ')):'÷'+(i.split.people.length+1)}${pend.length?' · a receber':' · recebido'}</span>`:''}</div></div>
-  <div class="v">${onlyOther?`<span class="due">${brl(tot)}</span><small>a receber</small>`:`${brl(i.v)}${i.split?`<small>total ${brl(tot)}</small>`:''}`}</div></div>${det}</div>`}
+  <div class="v">${onlyOther?`<span class="due">${brl(tot)}</span><small>a receber</small>`:`${brl(i.v)}${i.split&&!i.split.full?`<small>total ${brl(tot)}</small>`:''}`}</div></div>${det}</div>`}
 
 let GROUP='pay';try{GROUP=localStorage.getItem(LS+'-group')||'pay'}catch(e){}
 let OPEN={};try{OPEN=JSON.parse(localStorage.getItem(LS+'-open')||'{}')}catch(e){}
@@ -711,6 +711,8 @@ function openForm(it,k){
   if(it){const isPlan=it.virt==='plan',p=isPlan?CFG.plans.find(x=>x.id===it.plan):null;
     F={edit:it.id,k,kind:isPlan?'parc':it.k==='fixo'?'fixo':'gasto',name:it.name,v:it.split?total(it):it.v,date:it.date||'',pay:it.pay,cat:it.cat,month:k,
       n:p?p.n:1,start:p?p.start:k,split:!!it.split,payer:it.split&&it.split.payer||'',mine:!(it.split&&!it.split.payer&&!(it.v>0)),note:isPlan?(p.note||''):(it.note||''),people:it.split?it.split.people.map(x=>x.name):[],tpl:it.tpl,apply:true,plan:isPlan?p.id:null,confirm:false};
+    // "Pagar para alguém": a pessoa pagou tudo por você; não é divisão
+    if(it.split&&it.split.full){Object.assign(F,{split:false,owe:true,oweTo:it.split.payer,payer:'',people:[],mine:true})}
     if(!isPlan&&!it.tpl){const nm=String(it.name).trim().toLowerCase();
       if(it.parc&&it.parc[0]<it.parc[1]){const st=addM(k,-(it.parc[0]-1));const lp=CFG.plans.find(x=>String(x.name).trim().toLowerCase()===nm&&x.start===st)||CFG.plans.find(x=>String(x.name).trim().toLowerCase()===nm);if(lp)F.linkPlan=lp.id}
       else if(!it.parc){const lt=CFG.fixos.find(x=>String(x.name).trim().toLowerCase()===nm&&(x.from||'')>k);if(lt)F.tpl=lt.id}}}
@@ -732,6 +734,8 @@ function splitHint(){if(!F.people.length)return'Escolha com quem você divide.';
   if(F.payer)h+=L('Sua parte (entra nos seus gastos)',brl(sh))+L(`Você deve para ${esc(F.payer)}`,brl(sh),'var(--red)');
   else{if(F.mine)h+=L('Sua parte (entra nos seus gastos)',brl(sh));for(const p of F.people)h+=L(`${esc(p)} te deve`,brl(sh),'var(--gd)')}
   return h}
+function oweHint(){if(!F.oweTo)return'Escolha a pessoa.';const v=Number(String(F.v).replace(',','.'))||0;
+  return`<div><span>Você deve para ${esc(F.oweTo)}${F.kind==='parc'?' (por parcela)':F.kind==='fixo'?' (todo mês)':''}</span><b style="color:var(--red)">${brl(v)}</b></div>${F.kind==='parc'?`<div><span>Total em ${Number(F.n)||1} parcelas</span><b>${brl(v*(Number(F.n)||1))}</b></div>`:''}<div><span>Entra nos seus gastos</span><b>${brl(v)}</b></div>`}
 function advHint(){const p=CFG.plans.find(x=>x.id===F.plan);const rem=remAfter(p,cur),cnt=Math.min(rem,Math.max(1,Number(F.count)||1)),full=r2(cnt*p.v),amt=F.amt===''?full:Number(F.amt)||0;
   return`Sem desconto seria ${brl(full)} (${cnt} × ${brl(p.v)}).${amt<full?` <b style="color:var(--gd)">Você economiza ${brl(full-amt)}.</b>`:''} As últimas ${cnt} parcelas saem dos próximos meses${cnt===rem?' e o parcelamento termina':''}; a nova última parcela fica em ${short(addM(p.start,effN(p)-cnt-1))}.`}
 function drawGuardar(){
@@ -755,10 +759,10 @@ function drawForm(){
   <label class="l">Nome<input type="text" name="name" value="${esc(F.name)}" placeholder="Almoço, Água, Teclado…" required ${ed?'':'list="histn" autocomplete="off"'}></label>
   ${ed?'':`<datalist id="histn">${[...histMap().values()].map(h=>`<option value="${esc(h.name)}">`).join('')}</datalist>`}
   ${F.autoMsg?`<div class="hint" style="margin-top:-8px">${esc(F.autoMsg)}</div>`:''}
-  <div class="f2"><label class="l">${F.kind==='parc'?'Valor da parcela':'Valor'}${F.split?' (total da conta)':''}<input type="number" name="v" step="0.01" inputmode="decimal" value="${esc(F.v)}" required></label>
+  <div class="f2"><label class="l">${F.kind==='parc'?'Valor da parcela':'Valor'}${F.split?' (total da conta)':F.owe?' (o que você deve)':''}<input type="number" name="v" step="0.01" inputmode="decimal" value="${esc(F.v)}" required></label>
    ${F.kind==='parc'?`<label class="l">Nº de parcelas<input type="number" name="n" min="1" value="${esc(F.n)}"></label>`:`<label class="l">Data<input type="date" name="date" value="${esc(F.date)}"></label>`}</div>
   ${F.kind==='parc'?`<div class="f2"><label class="l">Data da compra<input type="date" name="date" value="${esc(F.date)}"></label><label class="l">Mês da 1ª parcela<input type="month" name="start" value="${esc(F.plan?F.start:F.month)}"></label></div><div class="hint" id="hp">${parcHint()}</div>`:''}
-  ${F.split&&F.payer?`<div class="hint">Pago por ${esc(F.payer)}: não entra nas suas faturas, só a sua parte entra nos seus gastos.</div>`:`<div><div class="l" style="margin-bottom:4px;font-size:13px;color:var(--muted)">Forma de pagamento</div><div class="seg">${CFG.methods.map(m=>`<button type="button" class="${F.pay===m.name?'on':''}" data-f="pay" data-v="${esc(m.name)}">${esc(m.name)}</button>`).join('')}</div></div>`}
+  ${F.split&&F.payer?`<div class="hint">Pago por ${esc(F.payer)}: não entra nas suas faturas, só a sua parte entra nos seus gastos.</div>`:F.owe&&F.oweTo?`<div class="hint">Pago por ${esc(F.oweTo)}: não entra nas suas faturas. O valor inteiro entra nos seus gastos e no “A pagar” de ${esc(F.oweTo)}.</div>`:`<div><div class="l" style="margin-bottom:4px;font-size:13px;color:var(--muted)">Forma de pagamento</div><div class="seg">${CFG.methods.map(m=>`<button type="button" class="${F.pay===m.name?'on':''}" data-f="pay" data-v="${esc(m.name)}">${esc(m.name)}</button>`).join('')}</div></div>`}
   <div class="f2"><label class="l">Categoria<select name="cat">${F.cat&&!CFG.cats.some(c=>c.name===F.cat)?`<option selected>${esc(F.cat)}</option>`:''}${CFG.cats.map(c=>`<option ${c.name===F.cat?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
    ${F.kind==='parc'?'':`<label class="l">Entra no mês<input type="month" name="month" value="${esc(F.month)}"></label>`}</div>
   <div class="split"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" class="chk" data-f="split" ${F.split?'checked':''}>Dividir com alguém</label>
@@ -767,6 +771,11 @@ function drawForm(){
    ${F.people.length?`<div class="sq"><div class="sl">2. Quem pagou a conta?</div><div class="seg">${['',...F.people].map(n=>`<button type="button" class="${(F.payer||'')===n?'on':''}" data-f="payer" data-v="${esc(n)}">${n?esc(n):'Eu'}</button>`).join('')}</div></div>
    ${F.payer?'':`<div class="sq"><div class="sl">3. Tem uma parte sua?</div><div class="seg">${[[true,'Sim, divide comigo'],[false,'Não, nada é meu']].map(([v,l])=>`<button type="button" class="${F.mine===v?'on':''}" data-f="mine" data-v="${v}">${l}</button>`).join('')}</div></div>`}
    <div class="sum" id="hs">${splitHint()}</div>`:''}`:''}</div>
+  <div class="split"><label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" class="chk" data-f="owe" ${F.owe?'checked':''}>Pagar para alguém</label>
+   ${F.owe?`<div class="hint" style="margin-top:-2px">Alguém pagou por você (no cartão dela, por exemplo) e você devolve o valor inteiro, sem dividir.</div>
+   <div class="sq"><div class="sl">Para quem você vai pagar?</div><div class="seg">${CFG.people.map(p=>`<button type="button" class="${F.oweTo===p?'on':''}" data-f="oweto" data-v="${esc(p)}" style="display:inline-flex;align-items:center;gap:6px;padding-left:5px">${avatar(p,26)}${esc(p)}</button>`).join('')}<button type="button" data-f="addp">+ Pessoa</button></div>
+     ${F.adding?`<div style="display:flex;gap:6px"><input type="text" name="newp" placeholder="Nome (ex.: Primo)" aria-label="Nome da pessoa"><button type="button" class="btn s" data-f="addpok">Adicionar</button></div>`:''}</div>
+   <div class="sum" id="ho">${oweHint()}</div>`:''}</div>
   <label class="l">Observação (opcional)<textarea name="note" rows="2" placeholder="Ex.: comprado para o aniversário da Marcela">${esc(F.note||'')}</textarea></label>
   ${ed&&(F.tpl||F.linkPlan)?`<label class="hint" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-f="apply" ${F.apply?'checked':''}>Aplicar também nos próximos meses${F.linkPlan?' (parcelas seguintes)':''}</label>`:''}
   ${ed&&F.plan?`<div class="hint">Mudanças valem para todas as parcelas deste parcelamento.</div>${remAfter(CFG.plans.find(x=>x.id===F.plan),cur)?`<button type="button" class="btn s" data-f="adv" style="justify-self:start">Adiantar parcelas</button>`:''}`:''}
@@ -786,10 +795,12 @@ dlg.addEventListener('input',e=>{const t=e.target;if(!t.name)return;const pl=F.p
       if(okC||okP){if(okC)F.cat=h.cat;if(okP){F.pay=h.pay;F.month=monthOfDate(F.date,F.pay)}F.autoMsg=`Categoria e pagamento iguais ao último “${h.name}”.`;drawForm();
         const n=dlg.querySelector('[name=name]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}return}}}
   if(t.name==='date'&&!F.edit&&F.kind!=='fixo'){F.month=monthOfDate(F.date,F.pay);const m=dlg.querySelector('[name=month]');if(m)m.value=F.month}
-  if(dlg.querySelector('#hp'))set('hp',parcHint());if(dlg.querySelector('#hs'))set('hs',splitHint())});
+  if(dlg.querySelector('#hp'))set('hp',parcHint());if(dlg.querySelector('#ho'))set('ho',oweHint());if(dlg.querySelector('#hs'))set('hs',splitHint())});
 dlg.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;readForm();const f=b.dataset.f;
   if(f==='kind'){if(b.dataset.v==='guardar'&&F.kind!=='guardar'){F.name='';F.invNew=false}F.kind=b.dataset.v}else if(f==='pay'){F.pay=b.dataset.v;if(!F.edit&&F.mode!=='adv')F.month=monthOfDate(F.date,F.pay)}
-  else if(f==='split'){F.split=b.checked;if(!F.split){F.payer=''}}
+  else if(f==='split'){F.split=b.checked;if(!F.split){F.payer=''}else{F.owe=false;F.oweTo=''}F.adding=false}
+  else if(f==='owe'){F.owe=b.checked;if(F.owe){F.split=false;F.payer='';F.people=[]}else F.oweTo='';F.adding=false}
+  else if(f==='oweto'){F.oweTo=b.dataset.v}
   else if(f==='mine'){F.mine=b.dataset.v==='true'}
   else if(f==='invpick'){F.name=b.dataset.v;F.invNew=false}
   else if(f==='invnew'){F.invNew=true;F.name=''}
@@ -797,7 +808,7 @@ dlg.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)retu
   else if(f==='person'){const p=b.dataset.v;F.people=F.people.includes(p)?F.people.filter(x=>x!==p):[...F.people,p];if(F.payer&&!F.people.includes(F.payer))F.payer=''}
   else if(f==='payer'){F.payer=b.dataset.v;if(F.payer)F.mine=true}
   else if(f==='addp'){F.adding=!F.adding}
-  else if(f==='addpok'){const inp=dlg.querySelector('[name=newp]');const nm=inp&&inp.value.trim();if(nm){if(!CFG.people.includes(nm)){CFG.people.push(nm);save('config')}if(!F.people.includes(nm))F.people.push(nm)}F.adding=false}
+  else if(f==='addpok'){const inp=dlg.querySelector('[name=newp]');const nm=inp&&inp.value.trim();if(nm){if(!CFG.people.includes(nm)){CFG.people.push(nm);save('config')}if(F.owe)F.oweTo=nm;else if(!F.people.includes(nm))F.people.push(nm)}F.adding=false}
   else if(f==='apply'){F.apply=b.checked;return}else if(f==='stop'){F.stop=b.checked;return}
   else if(f==='cancel'){closeForm();return}
   else if(f==='del'){if(!F.confirm){F.confirm=true;drawForm();return}doDelete();return}
@@ -807,13 +818,14 @@ let downOv=false;ov.addEventListener('pointerdown',e=>{downOv=e.target===ov});ov
 document.addEventListener('keydown',e=>{if(e.target&&e.target.id==='aiq'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();aiSend(e.target.value);return}
   if(e.key==='Escape'){if(dlgOpen)closeForm();else if(PICK){PICK=null;render()}}});
 document.addEventListener('pointerdown',e=>{if(PICK&&!e.target.closest('.mpick')&&!e.target.closest('.mlab')){PICK=null;render()}});
-function mkSplit(){if(!F.split||!F.people.length)return undefined;const s=share();const o={people:F.people.map(name=>({name,amt:s,ok:false}))};if(F.payer&&F.people.includes(F.payer))o.payer=F.payer;return o}
+function mkSplit(){if(F.owe&&F.oweTo)return{payer:F.oweTo,full:true,people:[{name:F.oweTo,amt:0,ok:false}]};if(!F.split||!F.people.length)return undefined;const s=share();const o={people:F.people.map(name=>({name,amt:s,ok:false}))};if(F.payer&&F.people.includes(F.payer))o.payer=F.payer;return o}
 dlg.addEventListener('submit',e=>{e.preventDefault();readForm();
   if(F.kind==='guardar'&&!F.edit){const v=r2(F.v);if(!String(F.name).trim()||!(v>0)){const el=dlg.querySelector(!String(F.name).trim()?'[name=name]':'[name=v]');el&&el.focus();return}
     const k=F.month||cur,out=F.dir==='out';ensure(k).inv.push({id:uid(),name:String(F.name).trim(),v:out?-v:v,ext:out?false:!!F.ext});save(k);cur=k;OPEN.inv=true;closeForm();return}
   if(F.mode==='adv'){const p=CFG.plans.find(x=>x.id===F.plan);if(!p)return;const rem=remAfter(p,cur),cnt=Math.min(rem,Math.max(1,Number(F.count)||1)),amt=F.amt===''?r2(cnt*p.v):r2(F.amt);if(!(amt>0)||!cnt)return;
     const k=F.month||cur,iid=uid();p.adv=p.adv||[];p.adv.push({id:iid,k,count:cnt,amt});
     ensure(k).items.push({id:iid,k:'cartao',name:'Adiantamento: '+p.name,pay:F.pay,cat:p.cat,v:amt,date:today(),paid:true,adv:{plan:p.id,count:cnt}});save('config',k);cur=k;closeForm();return}const v=Number(String(F.v).replace(',','.'));if(!F.name.trim()||!(v>0)){const el=dlg.querySelector(!F.name.trim()?'[name=name]':'[name=v]');el&&el.focus();return}
+  if(F.owe&&!F.oweTo){const h=dlg.querySelector('#ho');if(h){h.innerHTML='<b style="color:var(--red)">Escolha para quem você vai pagar.</b>';h.scrollIntoView({block:'nearest'})}return}
   F.v=v;if(!F.edit)rememberLast();const mine=myPart(),split=mkSplit(),note=String(F.note||'').trim(),base={name:F.name.trim(),pay:split&&split.payer?'Outra pessoa':(F.pay==='Outra pessoa'?'Pix':F.pay),cat:F.cat,v:mine,split,note:note||undefined};
   const touched=new Set();
   if(F.edit){
@@ -917,6 +929,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t
   if(a==='edit'){const it=findItem(cur,t.dataset.id);if(it)openForm(it,cur);return}
   if(a==='dup'){const it=findItem(cur,t.dataset.id);if(!it)return;openForm(null);
     const payer=it.split&&it.split.payer||'';Object.assign(F,{name:it.name,v:it.split?total(it):it.v,cat:it.cat,note:it.note||'',split:!!it.split,people:it.split?it.split.people.map(x=>x.name):[],payer,mine:!(it.split&&!payer&&!(it.v>0))});
+    if(it.split&&it.split.full)Object.assign(F,{split:false,people:[],payer:'',owe:true,oweTo:payer,mine:true});
     if(!payer&&CFG.methods.some(m=>m.name===it.pay))F.pay=it.pay;F.month=monthOfDate(F.date,F.pay);F.autoMsg='Cópia de “'+it.name+'”. Confira o valor e a data antes de salvar.';drawForm();return}
   if(a==='row'){const id=t.dataset.id;EXP.has(id)?EXP.delete(id):EXP.add(id);render();return}
   if(a==='group'){GROUP=t.dataset.v;try{localStorage.setItem(LS+'-group',GROUP)}catch(_){}render();return}
