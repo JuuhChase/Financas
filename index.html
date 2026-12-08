@@ -25,7 +25,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system
 h1,h2,h3{font-family:Manrope,system-ui,sans-serif;font-weight:700;letter-spacing:-.01em;margin:0;line-height:1.15}
 
 /* ---- estrutura ---- */
-.app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+.app{display:grid;grid-template-columns:clamp(200px,14.5em,290px) minmax(0,1fr);min-height:100vh}
 .side{background:var(--side);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;margin:0 8px 18px}
 .brand i{width:30px;height:30px;border-radius:9px;background:var(--g);display:grid;place-items:center}
@@ -255,7 +255,6 @@ label.l{display:grid;gap:4px;font-size:13px;color:var(--muted)}
 }
 @media(max-width:600px){
  .donut{grid-template-columns:110px minmax(0,1fr)}.donut svg{width:110px;height:110px}
- .netrow{grid-template-columns:auto minmax(0,1fr) auto}.netrow .btn{grid-column:2/-1;justify-self:end}
  details.sec>summary .cnt{display:none}details.sec>summary h2,details.sec>summary .t{font-size:15px}details.sec>summary .chk{margin-right:6px!important}
  .tools>div:last-child{flex-wrap:wrap;width:100%}.search{width:100%!important}
  .f2{grid-template-columns:1fr}.tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;padding-bottom:10px;border-bottom:1px solid var(--line)}
@@ -265,6 +264,29 @@ label.l{display:grid;gap:4px;font-size:13px;color:var(--muted)}
  .seg.utabs button,.srp .seg button{flex:none}
  .seg.utabs{gap:16px}.srp{gap:8px;padding:12px 14px}
 }
+/* ---- letra grande (tablet/celular com fonte aumentada) ----
+   As regras abaixo olham o espaço real de cada bloco medido em "em" (tamanho da letra):
+   com a fonte do aparelho maior, as colunas viram uma só antes de espremer o texto. */
+.mainc,.panel,.hero2{container-type:inline-size}
+@container (max-width:56em){.g2,.lan{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:40em){.subs{grid-template-columns:1fr 1fr}.subs .sub:first-child{grid-column:1/-1}}
+@container (max-width:24em){.subs{grid-template-columns:1fr}}
+@container (max-width:30em){
+ .netrow{grid-template-columns:auto minmax(0,1fr) auto;row-gap:8px;column-gap:12px}
+ .netrow>:first-child{grid-row:span 2;align-self:start}
+ .netrow>.nv2{grid-column:2;grid-row:2;justify-items:start;align-self:center}
+ .netrow>:last-child{grid-column:3;grid-row:1/span 2;align-self:center}
+ .inc{grid-template-columns:minmax(0,1fr) minmax(0,8em) auto auto;gap:6px}
+ .cat{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.cat .bar{grid-column:1/-1;grid-row:2}
+ .cbox,.cact{padding-left:0!important}
+}
+@container (max-width:22em){
+ .donut{grid-template-columns:minmax(0,1fr)}.donut svg{justify-self:center}
+ .tools>div:last-child{flex-wrap:wrap;width:100%}
+}
+.nw{white-space:nowrap}
+.sep{font-style:normal}
+@container (max-width:30em){.netrow .sep{display:none}.netrow .hint .nw{display:block}}
 </style>
 </head>
 <body>
@@ -453,7 +475,7 @@ function render(){
 function netByPerson(C){const o={};for(const x of C.rec)(o[x.p.name]=o[x.p.name]||{r:0,p:0}).r+=Number(x.p.amt)||0;for(const x of C.pay)(o[x.name]=o[x.name]||{r:0,p:0}).p+=x.amt;
   return Object.entries(o).map(([n,v])=>({n,r:r2(v.r),p:r2(v.p),net:r2(v.r-v.p)}))}
 function settledIn(k){const o={};for(const i of view(k)){if(!i.split)continue;if(i.split.payer){if(i.split.back&&i.v>0)(o[i.split.payer]=o[i.split.payer]||{r:0,p:0}).p+=i.v}else for(const p of i.split.people)if(p.ok&&Number(p.amt))(o[p.name]=o[p.name]||{r:0,p:0}).r+=Number(p.amt)}return o}
-function netPanel(C){const L=netByPerson(C);const S=settledIn(cur);const done=Object.entries(S).filter(([n])=>!L.some(x=>x.n===n));if(!L.length&&!done.length)return'';return`<div class="panel"><h2>Acerto de contas</h2><p class="hint" style="margin:-6px 0 10px">Quanto cada pessoa te deve menos o que você deve a ela, neste mês.</p>${L.map(x=>`<div class="netrow">${avatar(x.n,40)}<div><b>${esc(x.n)}</b><div class="hint">te deve ${brl(x.r)} · você deve ${brl(x.p)}</div></div><div class="nv2">${x.net>0?`<span class="hint">${esc(x.n)} te passa</span><b class="c-arec">${brl(x.net)}</b>`:x.net<0?`<span class="hint">você passa</span><b class="c-apag">${brl(-x.net)}</b>`:'<b class="c-rec">zerado</b>'}</div><span style="display:grid;gap:4px"><button class="btn s" data-a="settle" data-p="${esc(x.n)}" title="Marca tudo deste mês com ${esc(x.n)} como acertado">Acertar</button>${S[x.n]?`<button class="btn link" data-a="unsettle" data-p="${esc(x.n)}" style="min-height:24px;font-size:13px">Desfazer</button>`:''}</span></div>`).join('')}${done.map(([n,v])=>`<div class="netrow">${avatar(n,40)}<div><b>${esc(n)}</b><div class="hint">acertado neste mês${v.r?` · recebido ${brl(v.r)}`:''}${v.p?` · pago ${brl(v.p)}`:''}</div></div><div class="nv2"><b class="c-rec">✓ acertado</b></div><button class="btn s" data-a="unsettle" data-p="${esc(n)}">Desfazer</button></div>`).join('')}</div>`}
+function netPanel(C){const L=netByPerson(C);const S=settledIn(cur);const done=Object.entries(S).filter(([n])=>!L.some(x=>x.n===n));if(!L.length&&!done.length)return'';return`<div class="panel"><h2>Acerto de contas</h2><p class="hint" style="margin:-6px 0 10px">Quanto cada pessoa te deve menos o que você deve a ela, neste mês.</p>${L.map(x=>`<div class="netrow">${avatar(x.n,40)}<div><b>${esc(x.n)}</b><div class="hint"><span class="nw">te deve ${brl(x.r)}</span><i class="sep"> · </i><span class="nw">você deve ${brl(x.p)}</span></div></div><div class="nv2">${x.net>0?`<span class="hint">${esc(x.n)} te passa</span><b class="c-arec">${brl(x.net)}</b>`:x.net<0?`<span class="hint">você passa</span><b class="c-apag">${brl(-x.net)}</b>`:'<b class="c-rec">zerado</b>'}</div><span style="display:grid;gap:4px"><button class="btn s" data-a="settle" data-p="${esc(x.n)}" title="Marca tudo deste mês com ${esc(x.n)} como acertado">Acertar</button>${S[x.n]?`<button class="btn link" data-a="unsettle" data-p="${esc(x.n)}" style="min-height:24px;font-size:13px">Desfazer</button>`:''}</span></div>`).join('')}${done.map(([n,v])=>`<div class="netrow">${avatar(n,40)}<div><b>${esc(n)}</b><div class="hint">acertado neste mês${v.r?` · recebido ${brl(v.r)}`:''}${v.p?` · pago ${brl(v.p)}`:''}</div></div><div class="nv2"><b class="c-rec">✓ acertado</b></div><button class="btn s" data-a="unsettle" data-p="${esc(n)}">Desfazer</button></div>`).join('')}</div>`}
 function peeps(C){const o={};for(const x of C.rec)(o[x.p.name]=o[x.p.name]||{r:0,p:0}).r+=Number(x.p.amt)||0;for(const x of C.pay)(o[x.name]=o[x.name]||{r:0,p:0}).p+=x.amt;
   const e=Object.entries(o);if(!e.length)return'';return`<div class="peeps" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">${e.map(([n,v])=>`<button class="peep" data-a="tab" data-v="lanc" style="all:unset;cursor:pointer;display:grid;justify-items:center;gap:4px;font-size:13px;min-width:64px">${avatar(n,44)}<span>${esc(n)}</span>${(()=>{const n=r2(v.r-v.p);return n>0?`<b class="c-arec">te passa ${brl(n)}</b>`:n<0?`<b class="c-apag">você passa ${brl(-n)}</b>`:'<b class="c-rec">zerado</b>'})()}</button>`).join('')}</div>`}
 // ---------- lembretes, metas, comparação e limite ----------
